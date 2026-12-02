@@ -24,6 +24,7 @@ local function fetchImage(url, fname)
     return ""
 end
 local DEFAULT_LOGO = "rbxassetid://118837076966625" -- logo ROOXHUB (asset Roblox Creator)
+local LOGO_CH, LOGO_CANVAS_ASPECT = 0.86, 420 / 235 -- tinggi isi emblem & aspect kanvas PNG logo (agar emblem mengisi badge, bukan kecil di tengah)
 local LOGO, LOGOCHAR, LOGONAME = DEFAULT_LOGO, "S", "ROOXHUB"
 local WORDMARK_IMAGE = "rbxassetid://129625441686516" -- wordmark ROOXHUB (gambar). Kosongkan "" untuk pakai teks.
 -- margin transparan di dalam PNG wordmark (fraksi kanvas) supaya tulisan mengisi pas:
@@ -586,11 +587,19 @@ end
 -- logo kucing ROOXHUB untuk pill / badge: dipotong dari lapisan tint gambar banner (warna ikut aksen tema, light = 0..1 makin putih).
 -- Kalau gambar tidak termuat -> logo buatan kode (sxN). Kalau C.Logo / C.LogoUrl diisi -> pakai gambar itu.
 local SXMARK_OFF, SXMARK_SIZE = Vector2.new(3, 3), Vector2.new(136, 167) -- kotak logo kucing di dalam gambar banner (lapisan tint)
+local function logoMark(parent, posUd, contentH, z) -- scale agar kotak isi emblem mengisi contentH (abaikan margin transparan PNG)
+    if LOGO == "" then return nil end
+    local fullH = contentH / LOGO_CH
+    local fullW = fullH * LOGO_CANVAS_ASPECT
+    return new("ImageLabel", {Name = "LogoMark", AnchorPoint = Vector2.new(0.5, 0.5), Position = posUd,
+        Size = UDim2.fromOffset(fullW, fullH), BackgroundTransparency = 1, BorderSizePixel = 0,
+        Image = LOGO, ImageColor3 = WHITE, ScaleType = Enum.ScaleType.Fit, ZIndex = z or 2}, parent)
+end
 local function sxMark(parent, H, props, light)
     if LOGO ~= "" then
-        local p2 = {Size = UDim2.fromOffset(H, H), ScaleType = Enum.ScaleType.Fit}
-        for k, v in pairs(props or {}) do p2[k] = v end
-        return logoImg(parent, p2)
+        local pos = (props and props.Position) or UDim2.fromScale(0.5, 0.5)
+        local z = (props and props.ZIndex) or 2
+        return logoMark(parent, pos, H, z)
     end
     if BANNER ~= "" and BANNER2 ~= "" then
         local function col() return bannerTint(T.accent):Lerp(WHITE, light or 0) end
@@ -1706,9 +1715,8 @@ local dragLogo = new("Frame", {Name = "LogoArea", Size = UDim2.new(0, SIDE_W - 1
             new("ImageLabel", bp, dragLogo)
         end
     elseif LOGO ~= "" then
-        -- kalau C.Logo / C.LogoUrl diisi, gambarnya dipakai sebagai ikon di kiri
-        new("ImageLabel", {Name = "Logo", Position = UDim2.fromOffset(BX, BY), Size = UDim2.fromOffset(BS, BS), BackgroundTransparency = 1,
-            Image = LOGO, ScaleType = Enum.ScaleType.Fit, ZIndex = 2}, dragLogo)
+        -- gambar logo (emblem di-scale agar mengisi; margin transparan PNG diabaikan)
+        logoMark(dragLogo, UDim2.new(0, BX + BS / 2, 0.5, 0), BS - 2, 2)
     else
         local badge = new("Frame", {Name = "Badge", Position = UDim2.fromOffset(BX, BY), Size = UDim2.fromOffset(BS, BS), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 2}, dragLogo)
         corner(badge, 11)
@@ -4387,7 +4395,7 @@ local dragLogo = new("Frame", {Name = "LogoArea", Size = UDim2.new(0, SIDE_W - 1
         local badge = new("Frame", {Name = "Badge", Size = UDim2.fromScale(1, 1), BackgroundColor3 = T.bg, BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 2}, bw)
         corner(badge, 8)
         local bsg = new("UIGradient", {Rotation = 45}, stroke(badge, WHITE, 1.5, 0))
-        logoImg(badge, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(20, 20), ScaleType = Enum.ScaleType.Fit, ZIndex = 3})
+        logoMark(badge, UDim2.fromScale(0.5, 0.5), 20, 3)
 
         local hasSub = o.Subtitle ~= nil and tostring(o.Subtitle) ~= ""
         local TXW, TXR = 46, 44
