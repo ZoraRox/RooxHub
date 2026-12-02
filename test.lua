@@ -25,6 +25,19 @@ local function fetchImage(url, fname)
 end
 local DEFAULT_LOGO = "rbxassetid://118837076966625" -- logo ROOXHUB (asset Roblox Creator)
 local LOGO, LOGOCHAR, LOGONAME = DEFAULT_LOGO, "S", "ROOXHUB"
+local WORDMARK_IMAGE = "rbxassetid://129625441686516" -- wordmark ROOXHUB (gambar). Kosongkan "" untuk pakai teks.
+-- margin transparan di dalam PNG wordmark (fraksi kanvas) supaya tulisan mengisi pas:
+local WM_CX, WM_CW, WM_CANVAS_ASPECT = 0.0619, 0.8786, 420 / 235
+local function imageLoads(obj) -- true kalau gambar berhasil dimuat (dipakai untuk fallback ke teks)
+    local ok = false
+    pcall(function()
+        local cp = game:GetService("ContentProvider") :: any
+        cp:PreloadAsync({obj}, function(_, status)
+            if status == Enum.AssetFetchStatus.Success then ok = true end
+        end)
+    end)
+    return ok
+end
 -- CHAT: isi URL Firebase Realtime Database di sini (atau lewat CreateWindow({ChatUrl = "..."})). Contoh: "https://nama-project-default-rtdb.firebaseio.com"
 local CHAT_URL = "https://rooxhb-a1f9b-default-rtdb.asia-southeast1.firebasedatabase.app"
 
@@ -1312,6 +1325,13 @@ function ROOXHUB:KeySystem(cfg)
     return result
 end
 
+local function wordmark(parent, x, yScale, targetW, z) -- tempatkan wordmark agar tulisan mengisi targetW (abaikan margin transparan)
+    if WORDMARK_IMAGE == "" then return nil end
+    local fullW = targetW / WM_CW
+    local fullH = fullW / WM_CANVAS_ASPECT
+    local offX = WM_CX * fullW
+    return new("ImageLabel", {Name = "WordmarkImg", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, x - offX, yScale, 0), Size = UDim2.fromOffset(fullW, fullH), BackgroundTransparency = 1, BorderSizePixel = 0, Image = WORDMARK_IMAGE, ImageColor3 = WHITE, ScaleType = Enum.ScaleType.Fit, Visible = false, ZIndex = z or 3}, parent)
+end
 function ROOXHUB:CreateWindow(C)
     C = C or {}
     skins, themeFns = {}, {}
@@ -1643,7 +1663,7 @@ local dragLogo = new("Frame", {Name = "LogoArea", Size = UDim2.new(0, SIDE_W - 1
     local BX, BY = 14, math.floor((LOGO_H - BS) / 2) -- posisi badge: kiri, tengah vertikal
 
     -- glow aksen berlapis di belakang badge (berdenyut pelan, diam kalau "Reduce animation" aktif)
-    for i, pad in ipairs((BANNER ~= "" or SXBANNER) and {} or {5, 10, 15, 20}) do
+    for i, pad in ipairs((BANNER ~= "" or SXBANNER or LOGO ~= "") and {} or {5, 10, 15, 20}) do
         local base = 0.74 + i * 0.05
         local gl = new("Frame", {Name = "Glow" .. i, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(BX + BS / 2, BY + BS / 2),
             Size = UDim2.fromOffset(BS + pad, BS + pad), BackgroundTransparency = base, BorderSizePixel = 0, ZIndex = 1}, dragLogo)
@@ -1709,6 +1729,18 @@ local dragLogo = new("Frame", {Name = "LogoArea", Size = UDim2.new(0, SIDE_W - 1
     new("UITextSizeConstraint", {MinTextSize = 7, MaxTextSize = 15}, nm)
     local ng = new("UIGradient", {}, nm)
     nm.Visible = BANNER == "" and not SXBANNER -- teks nama sudah ada di dalam banner
+    -- WORDMARK gambar: tampil kalau gambar berhasil dimuat; kalau gagal, teks di atas yang tampil
+    if WORDMARK_IMAGE ~= "" and BANNER == "" and not SXBANNER then
+        local wmI = wordmark(dragLogo, NX, 0.5, SIDE_W - NX - 12, 3)
+        if wmI then
+            task.spawn(function()
+                if imageLoads(wmI) and wmI.Parent then
+                    nm.Visible = false
+                    wmI.Visible = true
+                end
+            end)
+        end
+    end
 
     -- garis pemisah tipis di bawah banner (nuansa ungu)
     local ll = new("Frame", {Name = "LogoLine", Position = UDim2.fromOffset(0, LOGO_H), Size = UDim2.new(0, SIDE_W - 1, 0, 1), BackgroundTransparency = 0.4, BorderSizePixel = 0}, win)
@@ -1849,10 +1881,19 @@ local dragLogo = new("Frame", {Name = "LogoArea", Size = UDim2.new(0, SIDE_W - 1
             corner(badge, "full")
             local badgeG = new("UIGradient", {Rotation = 55}, badge)
             local badgeSt = stroke(badge, T.accent, 1, 0.65)
-            sxMark(badge, 16, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 92}, 0.5)
+            sxMark(badge, 24, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 92}, 0.5)
 
             local wm = text(pbody, {Name = "Wordmark", Text = SX.Name, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 50, 0.5, 0), Size = UDim2.fromOffset(104, 18), W = 4, TextSize = 14, TextColor3 = WHITE, TextTruncate = NOTRUNC, ZIndex = 92})
             local wmG = new("UIGradient", {Rotation = 90}, wm)
+            local wmImg = wordmark(pbody, 50, 0.5, 108, 93)
+            if wmImg then
+                task.spawn(function()
+                    if imageLoads(wmImg) and wmImg.Parent then
+                        wm.Visible = false
+                        wmImg.Visible = true
+                    end
+                end)
+            end
 
             local BW, BGAP, BX0, BMIN = 4, 3, 167, 4
             local BMAX = math.floor(PH * 0.42 + 0.5)
@@ -4346,7 +4387,7 @@ local dragLogo = new("Frame", {Name = "LogoArea", Size = UDim2.new(0, SIDE_W - 1
         local badge = new("Frame", {Name = "Badge", Size = UDim2.fromScale(1, 1), BackgroundColor3 = T.bg, BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 2}, bw)
         corner(badge, 8)
         local bsg = new("UIGradient", {Rotation = 45}, stroke(badge, WHITE, 1.5, 0))
-        logoImg(badge, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(16, 16), ScaleType = Enum.ScaleType.Fit, ZIndex = 3})
+        logoImg(badge, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(20, 20), ScaleType = Enum.ScaleType.Fit, ZIndex = 3})
 
         local hasSub = o.Subtitle ~= nil and tostring(o.Subtitle) ~= ""
         local TXW, TXR = 46, 44
