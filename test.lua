@@ -23,7 +23,7 @@ local function fetchImage(url, fname)
     end
     return ""
 end
-local DEFAULT_LOGO = "rbxassetid://132188224885741" -- logo ROOXHUB (asset Roblox Creator)
+local DEFAULT_LOGO = "rbxassetid://118837076966625" -- logo ROOXHUB (asset Roblox Creator)
 local LOGO, LOGOCHAR, LOGONAME = DEFAULT_LOGO, "S", "ROOXHUB"
 -- CHAT: isi URL Firebase Realtime Database di sini (atau lewat CreateWindow({ChatUrl = "..."})). Contoh: "https://nama-project-default-rtdb.firebaseio.com"
 local CHAT_URL = "https://rooxhb-a1f9b-default-rtdb.asia-southeast1.firebasedatabase.app"
